@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Canon EOS R WebUSB Prototype</title>
+  <title>Canon USB Camera WebUSB Prototype</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,7 +27,7 @@
             WebUSB Experimental Prototype
           </span>
           <h1 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Canon EOS R Shutter Count via WebUSB
+            Canon USB Camera Shutter Count via WebUSB
           </h1>
         </div>
         <div id="env-badge" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300">
@@ -35,7 +35,7 @@
         </div>
       </div>
       <p class="mt-2 text-sm text-slate-400">
-        Connects directly from a Chromium browser to Canon vendor ID <code class="text-slate-200">0x04A9</code> on the PTP Still Image interface (<code class="text-slate-200">0x06</code>) using <code class="text-slate-200">navigator.usb</code>.
+        Connects directly from a Chromium browser to compatible Canon USB cameras (vendor ID <code class="text-slate-200">0x04A9</code>) on the PTP Still Image interface (<code class="text-slate-200">0x06</code>) using <code class="text-slate-200">navigator.usb</code>.
       </p>
     </header>
 
@@ -118,17 +118,17 @@
     <!-- Technical Caveats & Platform Notes -->
     <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 text-xs sm:text-sm text-slate-300 space-y-3">
       <h2 class="text-sm font-semibold uppercase tracking-wider text-amber-300">
-        Important EOS R &amp; WebUSB Caveats
+        Important Canon Camera &amp; WebUSB Caveats
       </h2>
       <ul class="list-disc pl-5 space-y-2 text-slate-300/90">
         <li>
-          <strong>1,000-Shot Granularity on EOS R:</strong> Canon EOS R bodies generally expose actuation counters in coarse increments (such as 1,000-shot steps or upper bounds) rather than exact single-actuation counts, and firmware revisions vary in whether EventProc (<code class="text-slate-100">0x9050</code>/<code class="text-slate-100">0x9052</code>) is permitted.
+          <strong>Model &amp; Firmware Variability:</strong> Shutter counter availability, granularity, and memory layouts vary across Canon camera generations and firmware builds. Some models report coarse increments (such as 1,000-shot steps or upper bounds), some omit shutter counts over USB altogether, and EventProc (<code class="text-slate-100">0x9050</code>/<code class="text-slate-100">0x9052</code>) may be restricted on certain firmware versions.
         </li>
         <li>
           <strong>Browser &amp; Secure Context Requirements:</strong> WebUSB works in Chromium-based browsers (Chrome, Edge, Opera) over <code class="text-slate-100">https://</code> or <code class="text-slate-100">http://localhost</code>. Safari and Firefox do not support <code class="text-slate-100">navigator.usb</code>.
         </li>
         <li>
-          <strong>Windows WinUSB Driver Requirement:</strong> On Windows, if the OS binds <code class="text-slate-100">WpdFs</code> (Windows Portable Devices) or EOS Utility locks the camera, WebUSB <code class="text-slate-100">claimInterface()</code> can fail with access denied. You may need to close EOS Utility or use <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener noreferrer" class="underline text-amber-300 hover:text-amber-200">Zadig</a> to bind the <code class="text-slate-100">WinUSB</code> driver to the camera's PTP interface.
+          <strong>Windows WinUSB Driver Requirement:</strong> On Windows, if the OS binds <code class="text-slate-100">WpdFs</code> (Windows Portable Devices) or Canon utility software locks the camera, WebUSB <code class="text-slate-100">claimInterface()</code> can fail with access denied. You may need to close Canon utilities or use <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener noreferrer" class="underline text-amber-300 hover:text-amber-200">Zadig</a> to bind the <code class="text-slate-100">WinUSB</code> driver to the camera's PTP interface.
         </li>
         <li>
           <strong>macOS &amp; Linux OS Daemons:</strong> Turn camera Wi-Fi/Bluetooth off first. On macOS, <code class="text-slate-100">ptpcamerad</code>/Photos may contend for the interface; on Linux, <code class="text-slate-100">gvfs-gphoto2</code> or udev permissions can block access until released. Unlike a native .NET app, browser JavaScript cannot kill OS background daemons.
