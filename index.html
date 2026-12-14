@@ -35,9 +35,33 @@
         </div>
       </div>
       <p class="mt-2 text-sm text-slate-400">
-        Connects directly from a Chromium browser to compatible Canon USB cameras (vendor ID <code class="text-slate-200">0x04A9</code>) on the PTP Still Image interface (<code class="text-slate-200">0x06</code>) using <code class="text-slate-200">navigator.usb</code>.
+        Connects directly from a compatible browser to compatible Canon USB cameras (vendor ID <code class="text-slate-200">0x04A9</code>) on the PTP Still Image interface (<code class="text-slate-200">0x06</code>) using <code class="text-slate-200">navigator.usb</code>.
       </p>
     </header>
+
+    <!-- Browser Compatibility Summary Card -->
+    <section aria-label="Browser Compatibility" class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-200">
+          Browser Compatibility (<code class="text-amber-300">navigator.usb</code>)
+        </h2>
+        <span class="text-xs text-slate-400">Requires HTTPS or <code class="text-slate-300">http://localhost</code></span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs sm:text-sm">
+        <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30">
+          <div class="font-semibold text-emerald-300 mb-1">Compatible Browsers</div>
+          <p class="text-slate-300/90 leading-relaxed">
+            Chromium-based desktop browsers (such as <strong>Google Chrome 61+</strong>, <strong>Microsoft Edge 79+</strong>, and <strong>Opera 48+</strong>) and supported mobile Chromium/Android browsers (such as <strong>Chrome for Android</strong> and <strong>Samsung Internet</strong>), served over <code class="text-slate-100">https://</code> or <code class="text-slate-100">localhost</code>.
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/30">
+          <div class="font-semibold text-rose-300 mb-1">Unsupported Browsers</div>
+          <p class="text-slate-300/90 leading-relaxed">
+            <strong>Mozilla Firefox</strong> (desktop and Android), <strong>Apple Safari</strong> (macOS, iPadOS, and iOS), and embedded <strong>WebViews</strong> do not support WebUSB (<code class="text-slate-100">navigator.usb</code>).
+          </p>
+        </div>
+      </div>
+    </section>
 
     <!-- Environment & Compatibility Banner -->
     <div id="env-alert" class="hidden mb-6 p-4 rounded-xl border border-rose-500/40 bg-rose-950/40 text-rose-200 text-sm">
@@ -122,7 +146,7 @@
       </h2>
       <ul class="list-disc pl-5 space-y-2 text-slate-300/90">
         <li>
-          <strong>Model &amp; Firmware Variability:</strong> Shutter counter availability, granularity, and memory layouts vary across Canon camera generations and firmware builds. Some models report coarse increments (such as 1,000-shot steps or upper bounds), some omit shutter counts over USB altogether, and EventProc (<code class="text-slate-100">0x9050</code>/<code class="text-slate-100">0x9052</code>) may be restricted on certain firmware versions.
+          <strong>Browser &amp; Secure Context Requirements:</strong> Compatible with Chromium-based desktop browsers (such as Google Chrome 61+, Microsoft Edge 79+, and Opera 48+) and supported mobile Chromium/Android browsers (such as Chrome for Android and Samsung Internet) served over <code class="text-slate-100">https://</code> or <code class="text-slate-100">http://localhost</code>. Unsupported browsers include <strong>Mozilla Firefox</strong> (desktop and Android), <strong>Apple Safari</strong> (macOS, iPadOS, and iOS), and <strong>WebViews</strong>, which do not implement <code class="text-slate-100">navigator.usb</code>.
         </li>
         <li>
           <strong>Browser &amp; Secure Context Requirements:</strong> WebUSB works in Chromium-based browsers (Chrome, Edge, Opera) over <code class="text-slate-100">https://</code> or <code class="text-slate-100">http://localhost</code>. Safari and Firefox do not support <code class="text-slate-100">navigator.usb</code>.
@@ -232,9 +256,9 @@
         ui.envAlert.classList.remove('hidden');
         ui.envAlertTitle.textContent = 'WebUSB API Not Available in This Browser';
         ui.envAlertMessage.textContent =
-          'This browser does not support navigator.usb. Please open this page in a Chromium-based browser such as Google Chrome or Microsoft Edge.';
+          'This browser does not support navigator.usb. Mozilla Firefox (desktop and Android), Apple Safari (macOS, iPadOS, and iOS), and WebViews are unsupported. Please open this page over HTTPS or localhost in a compatible Chromium-based browser such as Google Chrome 61+, Microsoft Edge 79+, Opera 48+, Chrome for Android, or Samsung Internet.';
         ui.btnConnect.disabled = true;
-        log('Browser does not expose navigator.usb. WebUSB requires a Chromium browser.', 'WARN');
+        log('Browser does not expose navigator.usb. Use a compatible Chromium-based browser over HTTPS or localhost.', 'WARN');
         return false;
       }
 
