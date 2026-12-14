@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canon EOS R WebUSB Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .mono-log {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <div class="max-w-4xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <!-- Header -->
+    <header class="mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            WebUSB Experimental Prototype
+          </span>
+          <h1 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            Canon EOS R Shutter Count via WebUSB
+          </h1>
+        </div>
+        <div id="env-badge" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300">
+          Checking environment...
+        </div>
+      </div>
+      <p class="mt-2 text-sm text-slate-400">
+        Connects directly from a Chromium browser to Canon vendor ID <code class="text-slate-200">0x04A9</code> on the PTP Still Image interface (<code class="text-slate-200">0x06</code>) using <code class="text-slate-200">navigator.usb</code>.
+      </p>
+    </header>
+
+    <!-- Environment & Compatibility Banner -->
+    <div id="env-alert" class="hidden mb-6 p-4 rounded-xl border border-rose-500/40 bg-rose-950/40 text-rose-200 text-sm">
+      <div class="font-semibold text-rose-100" id="env-alert-title">WebUSB Unavailable</div>
+      <p class="mt-1 text-rose-200/90" id="env-alert-message"></p>
+    </div>
+
+    <!-- Controls & Status Card -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-800">
+        <div>
+          <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Camera Status</div>
+          <div id="device-status" class="mt-1 text-base font-medium text-slate-200">
+            Disconnected
+          </div>
+          <div id="device-details" class="mt-0.5 text-xs text-slate-400 mono-log">
+            No Canon device selected
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="btn-connect"
+            type="button"
+            class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-400 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 transition cursor-pointer disabled:cursor-not-allowed"
+          >
+            Connect &amp; Read Shutter
+          </button>
+          <button
+            id="btn-disconnect"
+            type="button"
+            disabled
+            class="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 transition cursor-pointer disabled:cursor-not-allowed"
+          >
+            Disconnect
+          </button>
+          <button
+            id="btn-clear-log"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-800/70 hover:bg-slate-800 text-slate-300 border border-slate-800 transition cursor-pointer"
+          >
+            Clear Log
+          </button>
+        </div>
+      </div>
+
+      <!-- Result Summary Tiles -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-5">
+        <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90">
+          <div class="text-xs text-slate-400">Primary Reading</div>
+          <div id="result-count" class="mt-1 text-xl font-bold text-white mono-log">—</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90">
+          <div class="text-xs text-slate-400">Query Path Used</div>
+          <div id="result-path" class="mt-1 text-sm font-semibold text-amber-300 mono-log">Idle</div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90">
+          <div class="text-xs text-slate-400">Session State</div>
+          <div id="result-session" class="mt-1 text-sm font-semibold text-slate-300 mono-log">Closed</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diagnostic Log Box -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl mb-6">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">
+          Diagnostic Log
+        </h2>
+        <span class="text-xs text-slate-400 mono-log" id="log-count">0 entries</span>
+      </div>
+      <div
+        id="log-box"
+        class="mono-log text-xs leading-relaxed bg-slate-950 border border-slate-800 rounded-xl p-4 h-80 overflow-y-auto text-slate-200 whitespace-pre-wrap break-words"
+      ></div>
+    </section>
+
+    <!-- Technical Caveats & Platform Notes -->
+    <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 text-xs sm:text-sm text-slate-300 space-y-3">
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-amber-300">
+        Important EOS R &amp; WebUSB Caveats
+      </h2>
+      <ul class="list-disc pl-5 space-y-2 text-slate-300/90">
+        <li>
+          <strong>1,000-Shot Granularity on EOS R:</strong> Canon EOS R bodies generally expose actuation counters in coarse increments (such as 1,000-shot steps or upper bounds) rather than exact single-actuation counts, and firmware revisions vary in whether EventProc (<code class="text-slate-100">0x9050</code>/<code class="text-slate-100">0x9052</code>) is permitted.
+        </li>
+        <li>
+          <strong>Browser &amp; Secure Context Requirements:</strong> WebUSB works in Chromium-based browsers (Chrome, Edge, Opera) over <code class="text-slate-100">https://</code> or <code class="text-slate-100">http://localhost</code>. Safari and Firefox do not support <code class="text-slate-100">navigator.usb</code>.
+        </li>
+        <li>
+          <strong>Windows WinUSB Driver Requirement:</strong> On Windows, if the OS binds <code class="text-slate-100">WpdFs</code> (Windows Portable Devices) or EOS Utility locks the camera, WebUSB <code class="text-slate-100">claimInterface()</code> can fail with access denied. You may need to close EOS Utility or use <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener noreferrer" class="underline text-amber-300 hover:text-amber-200">Zadig</a> to bind the <code class="text-slate-100">WinUSB</code> driver to the camera's PTP interface.
+        </li>
+        <li>
+          <strong>macOS &amp; Linux OS Daemons:</strong> Turn camera Wi-Fi/Bluetooth off first. On macOS, <code class="text-slate-100">ptpcamerad</code>/Photos may contend for the interface; on Linux, <code class="text-slate-100">gvfs-gphoto2</code> or udev permissions can block access until released. Unlike a native .NET app, browser JavaScript cannot kill OS background daemons.
+        </li>
+      </ul>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // PTP & Canon Vendor Constants
+    // =========================================================================
+    const CANON_VENDOR_ID = 0x04A9;
+    const STILL_IMAGE_CLASS = 0x06;
+
+    // PTP Container Types
+    const CONTAINER_COMMAND = 0x0001;
+    const CONTAINER_DATA = 0x0002;
+    const CONTAINER_RESPONSE = 0x0003;
+
+    // Standard PTP Opcodes & Response Codes
+    const OP_OPEN_SESSION = 0x1002;
+    const OP_CLOSE_SESSION = 0x1003;
+    const RESP_OK = 0x2001;
+
+    // Canon EventProc Factory Opcodes
+    const OP_INITIATE_EVENT_PROC = 0x9050;
+    const OP_TERMINATE_EVENT_PROC = 0x9051;
+    const OP_EXECUTE_EVENT_PROC = 0x9052;
+    const OP_GET_EVENT_PROC_RETURN_DATA = 0x9053;
+
+    // Canon Extended Event Stream Opcodes
+    const OP_SET_REMOTE_MODE = 0x9114;
+    const OP_SET_EVENT_MODE = 0x9115;
+    const OP_GET_EVENT_DATA = 0x9116;
+
+    // Known Shutter Properties & MPU Address
+    const PROP_LEGACY_SHUTTER_COUNT = 0xD1AC;
+    const PROP_EOS_SHUTTER_COUNTER = 0xD167;
+    const MPU_ADDR_SHUTTER_ACTUATIONS = 0x1001;
+    const RECORD_TYPE_PROP_CHANGED = 0xC189;
+
+    // =========================================================================
+    // UI & Logging State
+    // =========================================================================
+    const ui = {
+      envBadge: document.getElementById('env-badge'),
+      envAlert: document.getElementById('env-alert'),
+      envAlertTitle: document.getElementById('env-alert-title'),
+      envAlertMessage: document.getElementById('env-alert-message'),
+      deviceStatus: document.getElementById('device-status'),
+      deviceDetails: document.getElementById('device-details'),
+      btnConnect: document.getElementById('btn-connect'),
+      btnDisconnect: document.getElementById('btn-disconnect'),
+      btnClearLog: document.getElementById('btn-clear-log'),
+      resultCount: document.getElementById('result-count'),
+      resultPath: document.getElementById('result-path'),
+      resultSession: document.getElementById('result-session'),
+      logBox: document.getElementById('log-box'),
+      logCount: document.getElementById('log-count')
+    };
+
+    let logEntries = 0;
+    let activeDevice = null;
+    let activeInterfaceNumber = null;
+    let transactionId = 0;
+    let isBusy = false;
+
+    function log(message, level = 'INFO') {
+      const now = new Date();
+      const ts = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+      const line = `[${ts}] [${level}] ${message}\n`;
+      ui.logBox.textContent += line;
+      ui.logBox.scrollTop = ui.logBox.scrollHeight;
+      logEntries += 1;
+      ui.logCount.textContent = `${logEntries} ${logEntries === 1 ? 'entry' : 'entries'}`;
+    }
+
+    function hex16(val) {
+      return '0x' + (val & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+    }
+
+    function hex32(val) {
+      return '0x' + ((val >>> 0)).toString(16).toUpperCase().padStart(8, '0');
+    }
+
+    function toHexBytes(uint8Array, maxBytes = 64) {
+      if (!uint8Array || uint8Array.length === 0) return '(empty)';
+      const slice = uint8Array.subarray(0, Math.min(uint8Array.length, maxBytes));
+      const hex = Array.from(slice).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+      return uint8Array.length > maxBytes ? `${hex} ... (${uint8Array.length} bytes total)` : hex;
+    }
+
+    function checkWebUsbEnvironment() {
+      const hasUsb = typeof navigator !== 'undefined' && 'usb' in navigator && !!navigator.usb;
+      const isSecure = window.isSecureContext === true;
+
+      if (!hasUsb) {
+        ui.envBadge.textContent = 'WebUSB Unsupported';
+        ui.envBadge.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-950 border border-rose-500/40 text-rose-200';
+        ui.envAlert.classList.remove('hidden');
+        ui.envAlertTitle.textContent = 'WebUSB API Not Available in This Browser';
+        ui.envAlertMessage.textContent =
+          'This browser does not support navigator.usb. Please open this page in a Chromium-based browser such as Google Chrome or Microsoft Edge.';
+        ui.btnConnect.disabled = true;
+        log('Browser does not expose navigator.usb. WebUSB requires a Chromium browser.', 'WARN');
+        return false;
+      }
+
+      if (!isSecure) {
+        ui.envBadge.textContent = 'Insecure Context';
+        ui.envBadge.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-950 border border-amber-500/40 text-amber-200';
+        ui.envAlert.classList.remove('hidden');
+        ui.envAlertTitle.textContent = 'Secure Context (HTTPS or localhost) Required';
+        ui.envAlertMessage.textContent =
+          'Browsers block WebUSB on insecure non-localhost origins. Serve this file over http://localhost or https://.';
+        ui.btnConnect.disabled = true;
+        log('Page is not in a secure context (HTTPS or localhost). WebUSB access is blocked.', 'WARN');
+        return false;
+      }
+
+      ui.envBadge.textContent = 'WebUSB Ready (Secure Context)';
+      ui.envBadge.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-950/70 border border-emerald-500/40 text-emerald-300';
+      ui.envAlert.classList.add('hidden');
+      ui.btnConnect.disabled = false;
+      log('WebUSB environment check passed (navigator.usb available in secure context).', 'INFO');
+      return true;
+    }
+
+    // =========================================================================
+    // PTP Packet Builder & Transport Helpers
+    // =========================================================================
+    function buildCommandPacket(opCode, params = []) {
+      const txId = ++transactionId;
+      const totalLen = 12 + params.length * 4;
+      const buffer = new ArrayBuffer(totalLen);
+      const view = new DataView(buffer);
+
+      view.setUint32(0, totalLen, true);
+      view.setUint16(4, CONTAINER_COMMAND, true);
+      view.setUint16(6, opCode, true);
+      view.setUint32(8, txId, true);
+
+      params.forEach((p, idx) => {
+        view.setUint32(12 + idx * 4, p >>> 0, true);
+      });
+
+      return { txId, bytes: new Uint8Array(buffer) };
+    }
+
+    function buildDataPacket(opCode, txId, payloadBytes) {
+      const totalLen = 12 + payloadBytes.length;
+      const buffer = new ArrayBuffer(totalLen);
+      const view = new DataView(buffer);
+      const out = new Uint8Array(buffer);
+
+      view.setUint32(0, totalLen, true);
+      view.setUint16(4, CONTAINER_DATA, true);
+      view.setUint16(6, opCode, true);
+      view.setUint32(8, txId, true);
+      out.set(payloadBytes, 12);
+
+      return out;
+    }
+
+    function buildMonReadPayload(address, length) {
+      // Payload layout: "MonReadAndGetData\0" + argc(3) + 3 typed args (type=2)
+      const cmdName = 'MonReadAndGetData\0';
+      const encoder = new TextEncoder();
+      const cmdBytes = encoder.encode(cmdName);
+      const totalLen = cmdBytes.length + 4 + (3 * 8);
+      const buffer = new ArrayBuffer(totalLen);
+      const view = new DataView(buffer);
+      const bytes = new Uint8Array(buffer);
+
+      bytes.set(cmdBytes, 0);
+      let offset = cmdBytes.length;
+
+      view.setUint32(offset, 3, true); // argc = 3
+      offset += 4;
+
+      // Arg 0: sub-mode = 2
+      view.setUint32(offset, 2, true);
+      view.setUint32(offset + 4, 2, true);
+      offset += 8;
+
+      // Arg 1: MPU address (e.g., 0x1001)
+      view.setUint32(offset, 2, true);
+      view.setUint32(offset + 4, address >>> 0, true);
+      offset += 8;
+
+      // Arg 2: byte length (e.g., 4)
+      view.setUint32(offset, 2, true);
+      view.setUint32(offset + 4, length >>> 0, true);
+
+      return bytes;
+    }
+
+    async function sendCommand(endpointOut, opCode, params = [], label = '') {
+      const { txId, bytes } = buildCommandPacket(opCode, params);
+      log(`TX CMD ${hex16(opCode)} ${label ? `(${label}) ` : ''}| txId=${txId} | ${toHexBytes(bytes)}`);
+      const result = await endpointOut.transferOut(bytes);
+      if (result.status !== 'ok') {
+        throw new Error(`Bulk OUT transfer failed for ${hex16(opCode)}: status=${result.status}`);
+      }
+      return txId;
+    }
+
+    async function sendDataPhase(endpointOut, opCode, txId, payloadBytes, label = '') {
+      const packet = buildDataPacket(opCode, txId, payloadBytes);
+      log(`TX DATA ${hex16(opCode)} ${label ? `(${label}) ` : ''}| txId=${txId} | ${toHexBytes(packet)}`);
+      const result = await endpointOut.transferOut(packet);
+      if (result.status !== 'ok') {
+        throw new Error(`Bulk OUT data phase failed for ${hex16(opCode)}: status=${result.status}`);
+      }
+    }
+
+    async function readPtpResponse(endpointIn, maxPackets = 8) {
+      let dataPayload = new Uint8Array(0);
+      let responseCode = null;
+
+      for (let i = 0; i < maxPackets; i++) {
+        const result = await endpointIn.transferIn(65536);
+        if (result.status !== 'ok') {
+          throw new Error(`Bulk IN transfer failed: status=${result.status}`);
+        }
+
+        const raw = new Uint8Array(result.data.buffer, result.data.byteOffset, result.data.byteLength);
+        if (raw.length < 12) {
+          log(`RX short packet (${raw.length} bytes): ${toHexBytes(raw)}`, 'WARN');
+          continue;
+        }
+
+        const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+        const containerLen = view.getUint32(0, true);
+        const containerType = view.getUint16(4, true);
+        const code = view.getUint16(6, true);
+        const rxTxId = view.getUint32(8, true);
+
+        if (containerType === CONTAINER_DATA) {
+          const payloadEnd = Math.min(raw.length, containerLen);
+          dataPayload = raw.slice(12, Math.max(12, payloadEnd));
+          log(`RX DATA code=${hex16(code)} txId=${rxTxId} payloadLen=${dataPayload.length} | ${toHexBytes(dataPayload)}`);
+        } else if (containerType === CONTAINER_RESPONSE) {
+          responseCode = code;
+          log(`RX RESP code=${hex16(code)} txId=${rxTxId}`);
+          break;
+        } else {
+          log(`RX container type=${hex16(containerType)} code=${hex16(code)} len=${containerLen}`);
+        }
+      }
+
+      return { responseCode, dataPayload };
+    }
+
+    // =========================================================================
+    // Interface Discovery & Camera Session Workflows
+    // =========================================================================
+    function findPtpInterfaceAndEndpoints(device) {
+      if (!device.configuration || device.configuration.interfaces.length === 0) {
+        throw new Error('No USB configuration/interfaces found on device.');
+      }
+
+      for (const iface of device.configuration.interfaces) {
+        for (const alt of iface.alternates) {
+          if (alt.interfaceClass === STILL_IMAGE_CLASS) {
+            let bulkIn = null;
+            let bulkOut = null;
+
+            for (const ep of alt.endpoints) {
+              if (ep.type === 'bulk' && ep.direction === 'in' && !bulkIn) {
+                bulkIn = ep;
+              } else if (ep.type === 'bulk' && ep.direction === 'out' && !bulkOut) {
+                bulkOut = ep;
+              }
+            }
+
+            if (bulkIn && bulkOut) {
+              return {
+                interfaceNumber: iface.interfaceNumber,
+                alternateSetting: alt.alternateSetting,
+                bulkInEndpoint: bulkIn.endpointNumber,
+                bulkOutEndpoint: bulkOut.endpointNumber
+              };
+            }
+          }
+        }
+      }
+
+      throw new Error(
+        'Could not find a PTP Still Image interface (class 0x06) with bulk IN and bulk OUT endpoints. Verify camera USB mode.'
+      );
+    }
+
+    async function tryMpuFactoryChannel(endpointOut, endpointIn) {
+      log('--- Step 2: Attempting Canon EventProc MPU Channel (0x9050 -> 0x9052 -> 0x9053 -> 0x9051) ---');
+
+      await sendCommand(endpointOut, OP_INITIATE_EVENT_PROC, [], 'InitiateEventProc');
+      const initResp = await readPtpResponse(endpointIn);
+      if (initResp.responseCode !== RESP_OK) {
+        log(`InitiateEventProc (0x9050) returned ${hex16(initResp.responseCode ?? 0)}. Factory channel unavailable or locked on this firmware.`, 'WARN');
+        return null;
+      }
+
+      let sessionStarted = true;
+      try {
+        const monPayload = buildMonReadPayload(MPU_ADDR_SHUTTER_ACTUATIONS, 4);
+        const execTxId = await sendCommand(
+          endpointOut,
+          OP_EXECUTE_EVENT_PROC,
+          [0, 1],
+          `ExecuteEventProc MonReadAndGetData addr=${hex32(MPU_ADDR_SHUTTER_ACTUATIONS)}`
+        );
+        await sendDataPhase(endpointOut, OP_EXECUTE_EVENT_PROC, execTxId, monPayload, 'MonReadAndGetData args');
+
+        const execResp = await readPtpResponse(endpointIn);
+        if (execResp.responseCode !== RESP_OK) {
+          log(`ExecuteEventProc (0x9052) returned ${hex16(execResp.responseCode ?? 0)}.`, 'WARN');
+          return null;
+        }
+
+        await sendCommand(endpointOut, OP_GET_EVENT_PROC_RETURN_DATA, [], 'GetEventProcReturnData');
+        const retResp = await readPtpResponse(endpointIn);
+
+        if (retResp.responseCode === RESP_OK && retResp.dataPayload.length >= 4) {
+          const view = new DataView(retResp.dataPayload.buffer, retResp.dataPayload.byteOffset, retResp.dataPayload.byteLength);
+          const rawValue = view.getUint32(0, true);
+          log(`MPU address ${hex32(MPU_ADDR_SHUTTER_ACTUATIONS)} returned uint32=${rawValue} (${hex32(rawValue)})`, 'INFO');
+          return {
+            value: rawValue,
+            path: `MPU 0x9052/0x9053 @ ${hex32(MPU_ADDR_SHUTTER_ACTUATIONS)}`
+          };
+        }
+
+        log(`GetEventProcReturnData (0x9053) returned code=${hex16(retResp.responseCode ?? 0)}, payloadLen=${retResp.dataPayload.length}`, 'WARN');
+        return null;
+      } finally {
+        if (sessionStarted) {
+          try {
+            await sendCommand(endpointOut, OP_TERMINATE_EVENT_PROC, [], 'TerminateEventProc');
+            await readPtpResponse(endpointIn);
+          } catch (termErr) {
+            log(`TerminateEventProc (0x9051) warning: ${termErr.message}`, 'WARN');
+          }
+        }
+      }
+    }
+
+    function parseCanonEventRecordsForShutterCount(dataPayload) {
+      if (!dataPayload || dataPayload.length < 8) return null;
+      const view = new DataView(dataPayload.buffer, dataPayload.byteOffset, dataPayload.byteLength);
+      let offset = 0;
+
+      while (offset + 8 <= dataPayload.length) {
+        const recordLen = view.getUint32(offset, true);
+        const recordType = view.getUint32(offset + 4, true);
+
+        if (recordLen === 0 || offset + recordLen > dataPayload.length) {
+          break;
+        }
+
+        if (recordType === RECORD_TYPE_PROP_CHANGED && recordLen >= 16) {
+          const propCode = view.getUint32(offset + 8, true);
+          const propVal = view.getUint32(offset + 12, true);
+          log(`Event record PropChanged: prop=${hex32(propCode)} val=${propVal}`);
+
+          if (propCode === PROP_EOS_SHUTTER_COUNTER || propCode === PROP_LEGACY_SHUTTER_COUNT) {
+            return { propCode, propVal };
+          }
+        }
+
+        offset += recordLen;
+      }
+
+      return null;
+    }
+
+    async function tryFallbackEventStream(endpointOut, endpointIn) {
+      log('--- Step 3: Fallback to Canon Extended Event Stream (0x9114 -> 0x9115 -> 0x9116) ---');
+
+      await sendCommand(endpointOut, OP_SET_REMOTE_MODE, [1], 'SetRemoteMode(1)');
+      await readPtpResponse(endpointIn);
+
+      await sendCommand(endpointOut, OP_SET_EVENT_MODE, [1], 'SetEventMode(1)');
+      await readPtpResponse(endpointIn);
+
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        await sendCommand(endpointOut, OP_GET_EVENT_DATA, [], `GetEventData (poll ${attempt}/5)`);
+        const evResp = await readPtpResponse(endpointIn);
+
+        if (evResp.responseCode === RESP_OK && evResp.dataPayload.length > 0) {
+          const found = parseCanonEventRecordsForShutterCount(evResp.dataPayload);
+          if (found) {
+            return {
+              value: found.propVal,
+              path: `Event Stream 0x9116 (${hex32(found.propCode)})`
+            };
+          }
+        }
+      }
+
+      return null;
+    }
+
+    async function connectAndQueryCamera() {
+      if (isBusy) return;
+      if (!checkWebUsbEnvironment()) return;
+
+      isBusy = true;
+      ui.btnConnect.disabled = true;
+      ui.resultCount.textContent = 'Reading...';
+      ui.resultPath.textContent = 'Connecting';
+      transactionId = 0;
+
+      let device = null;
+      let claimedInterface = null;
+
+      try {
+        log('Requesting Canon USB device (vendorId=0x04A9)...');
+        device = await navigator.usb.requestDevice({
+          filters: [{ vendorId: CANON_VENDOR_ID }]
+        });
+
+        activeDevice = device;
+        const productName = device.productName || 'Canon Camera';
+        const vendorHex = hex16(device.vendorId);
+        const productHex = hex16(device.productId);
+        ui.deviceStatus.textContent = `Connected: ${productName}`;
+        ui.deviceDetails.textContent = `VID ${vendorHex} · PID ${productHex}${device.serialNumber ? ` · S/N ${device.serialNumber}` : ''}`;
+        ui.btnDisconnect.disabled = false;
+
+        log(`Selected device: ${productName} (VID=${vendorHex}, PID=${productHex})`);
+        await device.open();
+        log('USB device handle opened.');
+
+        if (device.configuration === null) {
+          log('Selecting default USB configuration (1)...');
+          await device.selectConfiguration(1);
+        }
+
+        const ptpInfo = findPtpInterfaceAndEndpoints(device);
+        log(
+          `Found PTP Still Image interface #${ptpInfo.interfaceNumber} (alt ${ptpInfo.alternateSetting}, bulkOUT=${ptpInfo.bulkOutEndpoint}, bulkIN=${ptpInfo.bulkInEndpoint}).`
+        );
+
+        await device.claimInterface(ptpInfo.interfaceNumber);
+        claimedInterface = ptpInfo.interfaceNumber;
+        activeInterfaceNumber = claimedInterface;
+        log(`Claimed USB interface #${claimedInterface}.`);
+
+        // WebUSB endpointNumber is the endpoint address without direction bit (1..15)
+        const endpointOut = {
+          transferOut: (data) => device.transferOut(ptpInfo.bulkOutEndpoint, data)
+        };
+        const endpointIn = {
+          transferIn: (len) => device.transferIn(ptpInfo.bulkInEndpoint, len)
+        };
+
+        // Step 1: Open PTP Session
+        log('--- Step 1: Opening PTP Session (0x1002) ---');
+        await sendCommand(endpointOut, OP_OPEN_SESSION, [1], 'OpenSession(1)');
+        const openResp = await readPtpResponse(endpointIn);
+        if (openResp.responseCode !== RESP_OK) {
+          throw new Error(`OpenSession (0x1002) failed with response ${hex16(openResp.responseCode ?? 0)}`);
+        }
+        ui.resultSession.textContent = 'Open (Session 1)';
+        ui.resultSession.className = 'mt-1 text-sm font-semibold text-emerald-300 mono-log';
+
+        let reading = null;
+        try {
+          // Step 2: Attempt Canon EventProc MPU Channel
+          reading = await tryMpuFactoryChannel(endpointOut, endpointIn);
+
+          // Step 3: Fallback to Extended Event Stream if MPU did not return a count
+          if (!reading) {
+            reading = await tryFallbackEventStream(endpointOut, endpointIn);
+          }
+        } finally {
+          // Step 4: Always attempt CloseSession (0x1003)
+          log('--- Step 4: Closing PTP Session (0x1003) ---');
+          try {
+            await sendCommand(endpointOut, OP_CLOSE_SESSION, [], 'CloseSession');
+            await readPtpResponse(endpointIn);
+          } catch (closeErr) {
+            log(`CloseSession warning: ${closeErr.message}`, 'WARN');
+          }
+          ui.resultSession.textContent = 'Closed';
+          ui.resultSession.className = 'mt-1 text-sm font-semibold text-slate-300 mono-log';
+        }
+
+        if (reading) {
+          ui.resultCount.textContent = reading.value.toLocaleString();
+          ui.resultPath.textContent = reading.path;
+          log(`Shutter count reading obtained: ${reading.value.toLocaleString()} via ${reading.path}`, 'SUCCESS');
+        } else {
+          ui.resultCount.textContent = 'Not Reported';
+          ui.resultPath.textContent = 'No counter exposed';
+          log('Completed PTP session, but camera did not return a shutter counter on MPU or event stream.', 'WARN');
+        }
+      } catch (err) {
+        ui.resultCount.textContent = 'Error';
+        ui.resultPath.textContent = 'Failed';
+        log(`Error: ${err.message}`, 'ERROR');
+
+        if (err.name === 'SecurityError' || /access|claim|busy|protected/i.test(err.message)) {
+          log(
+            'Tip: Interface claim/access errors often occur when another app (Photos, ptpcamerad, EOS Utility, gvfs) holds the camera or Windows needs WinUSB bound via Zadig.',
+            'WARN'
+          );
+        }
+      } finally {
+        if (device && claimedInterface !== null) {
+          try {
+            await device.releaseInterface(claimedInterface);
+            log(`Released USB interface #${claimedInterface}.`);
+          } catch (relErr) {
+            log(`ReleaseInterface warning: ${relErr.message}`, 'WARN');
+          }
+        }
+        isBusy = false;
+        ui.btnConnect.disabled = false;
+      }
+    }
+
+    async function disconnectCamera() {
+      if (!activeDevice) {
+        ui.deviceStatus.textContent = 'Disconnected';
+        ui.deviceDetails.textContent = 'No Canon device selected';
+        ui.btnDisconnect.disabled = true;
+        return;
+      }
+
+      try {
+        if (activeInterfaceNumber !== null && activeDevice.opened) {
+          try {
+            await activeDevice.releaseInterface(activeInterfaceNumber);
+          } catch (_) {
+            // Ignore if already released
+          }
+        }
+        if (activeDevice.opened) {
+          await activeDevice.close();
+        }
+        log('Closed WebUSB device connection.');
+      } catch (err) {
+        log(`Disconnect warning: ${err.message}`, 'WARN');
+      } finally {
+        activeDevice = null;
+        activeInterfaceNumber = null;
+        ui.deviceStatus.textContent = 'Disconnected';
+        ui.deviceDetails.textContent = 'No Canon device selected';
+        ui.resultSession.textContent = 'Closed';
+        ui.btnDisconnect.disabled = true;
+      }
+    }
+
+    // =========================================================================
+    // Event Listeners & Initialization
+    // =========================================================================
+    ui.btnConnect.addEventListener('click', connectAndQueryCamera);
+    ui.btnDisconnect.addEventListener('click', disconnectCamera);
+    ui.btnClearLog.addEventListener('click', () => {
+      ui.logBox.textContent = '';
+      logEntries = 0;
+      ui.logCount.textContent = '0 entries';
+    });
+
+    if ('usb' in navigator && navigator.usb && typeof navigator.usb.addEventListener === 'function') {
+      navigator.usb.addEventListener('disconnect', (event) => {
+        if (event.device && event.device.vendorId === CANON_VENDOR_ID) {
+          log(`USB disconnect event received for ${event.device.productName || 'Canon device'}.`, 'WARN');
+          disconnectCamera();
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkWebUsbEnvironment();
+      log('Ready. Turn off camera Wi-Fi, connect via USB, and click "Connect & Read Shutter".');
+    });
+  </script>
+</body>
+</html>
